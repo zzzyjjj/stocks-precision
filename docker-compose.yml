@@ -102,7 +102,7 @@ services:
       KAFKA_CLEAN_TOPIC: ${NEWS_CLEAN_TOPIC:-news.clean}
       KAFKA_TAGGED_TOPIC: ${NEWS_TAGGED_TOPIC:-news.tagged}
       KAFKA_DLQ_TOPIC: ${NEWS_DLQ_TOPIC:-news.dlq}
-      KAFKA_GROUP: ${NEWS_TAGGER_GROUP:news-tagger}
+      KAFKA_GROUP: ${NEWS_TAGGER_GROUP:-news-tagger}
       REDIS_URL: redis://redis:6379/0
       LLM_BASE_URL: ${LLM_BASE_URL:-}
       LLM_API_KEY: ${LLM_API_KEY:-}
