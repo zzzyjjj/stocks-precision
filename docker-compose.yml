@@ -126,6 +126,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        MAVEN_MIRROR_URL: ${MAVEN_MIRROR_URL:-}
     image: "${WEB_IMAGE:-stocks-web:local}"
     container_name: stocks-web
     mem_limit: 640m

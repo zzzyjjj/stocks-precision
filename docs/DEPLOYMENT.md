@@ -95,6 +95,7 @@ git clone git@github.com:zzzyjjj/stocks-precision.git /opt/stocks-precision
 - `NEWS_ADMIN_TOKEN`：生产必须设置，保护 `/api/admin/**`
 - `COLLECT_SYNC_GTOKEN`：`/rgbj-server/collect/sync/**` 鉴权；不设置则接口关闭
 - `WEB_BIND`：默认 `127.0.0.1`，公网直接访问 IP:6060 才设为 `0.0.0.0`；推荐始终保持回环并用反向代理
+- `MAVEN_MIRROR_URL`：可选；在国内服务器构建时设为 `https://maven.aliyun.com/repository/public` 可显著加速 Maven 依赖下载
 - 不要提交 `.env`
 
 可直接用 SSH 隧道访问看板，无需暴露 6060：
