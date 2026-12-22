@@ -121,6 +121,7 @@ java -jar stocks-web/target/stocks-web-0.0.1-SNAPSHOT.jar
 服务默认端口 `6060`，演示看板在 <http://127.0.0.1:6060/dashboard.html>。启动后：
 
 - 采集调度默认每 59 秒拉一次 RSS，发送 `news.raw`。
+- `NEWS_RSS_URL` 默认 `https://www.stocktitan.net/rss`；多个源用 `;` 分隔，每个源可写成 `SYMBOL|URL` 为它指定 `stockCode`（例如 `AAPL|https://feeds.finance.yahoo.com/rss/2.0/headline?s=AAPL&region=US&lang=en-US`），同时把 `NEWS_SOURCE` 设为对应来源并加入质量规则 `SOURCE_WHITELIST`。
 - Java 侧消费 `news.raw`，并按 `news.tagged` 回写 ES。
 - Python tagger 在 Compose 中自动运行；如果本机关闭了 Compose 的 tagger，可以单独启动：
 
@@ -278,7 +279,7 @@ curl "http://127.0.0.1:6060/actuator/prometheus" | findstr news_kafka
 k6 run -e BASE_URL=http://127.0.0.1:6060 -e QUERY=FDA perf/k6-search.js
 ```
 
-测试覆盖（当前 24 个 Java 单测 + 6 个 Python 单测）：URL 归一化/追踪参数、SimHash 稳定性与近似距离、规则引擎五维规则与告警/阻断语义、游标编解码、Kafka 消费服务的幂等补发/隔离/告警不阻断、RSS gzip 解析、ES 别名 add/remove 多 action 回归、采集同步接口 gtoken 鉴权、Python Schema 与降级。
+测试覆盖（当前 28 个 Java 单测 + 6 个 Python 单测）：URL 归一化/追踪参数、SimHash 稳定性与近似距离、规则引擎五维规则与告警/阻断语义、游标编解码、Kafka 消费服务的幂等补发/隔离/告警不阻断、RSS gzip 解析与多源规格解析、ES 别名 add/remove 多 action 回归、采集同步接口 gtoken 鉴权、Python Schema 与降级。
 
 ### 本机联调实测（2026-12-22）
 
@@ -314,7 +315,7 @@ k6 run -e BASE_URL=http://127.0.0.1:6060 -e QUERY=FDA perf/k6-search.js
 
 | Job | 做什么 | 何时 |
 |---|---|---|
-| `java` | 24 个 JUnit 5 单测、Maven 打包 | PR / push / 手工 |
+| `java` | 28 个 JUnit 5 单测、Maven 打包 | PR / push / 手工 |
 | `python` | pytest、合成样例上的规则基线评估 | PR / push / 手工 |
 | `compose-config` | `docker compose config --quiet` 校验全栈 Compose | PR / push / 手工 |
 | `images` | 构建 web、tagger、ES+IK 三个 Docker 镜像；push 时推 GHCR | PR 只构建；push 时发布 |
@@ -335,6 +336,7 @@ Compose 已对容器设置 `mem_limit`、JVM 堆上限（Web/Kafka）和 `ES_JAV
 ## 11. 已知边界与取舍
 
 - StockTitan RSS 目前只提供标题/链接/时间，没有正文；article 页面直接抓取返回 403。因此 `content` 字段与 IK mapping 已就绪，但当前真实正文为空，检索主要基于 title/titleZh/LLM summary。下一步可加允许的正文抓取/授权数据源。
+- 部分网络环境（如境内服务器）无法解析或访问 StockTitan；此时可通过 `NEWS_RSS_URL` 配置多个可访问的 RSS 源，并用 `SYMBOL|URL` 显式标注股票代码。当前质量规则白名单包含 `stocktitan` 与 `yahoo`，添加新源时需同步更新 `quality-rules.yml`。
 - 未落完整 Outbox：写库与发消息的缝隙用 `clean_published_at` + 重放补发补偿；如果未来要严格 exactly-once，可加事务 outbox 表并把状态变更与 outbox 写入同一事务。
 - 历史 3925 行未自动重算 SimHash/翻译/标签；`quality/reaudit` 会如实暴露缺失，不会伪造完整率。需要时可写一次性回填任务。
 - LLM 评估样本需要人工标注；当前示例只是合成样例，不能当作准绳。

@@ -45,25 +45,79 @@ public class RssServiceImpl implements RssService {
 
     @Override
     public void displayRss() throws Exception {
-        List<SyndEntry> entries = fetchRssReed(newsProperties.getPipeline().getRssUrl());
-        if (entries == null || entries.isEmpty()) {
-            log.warn("RSS 列表为空");
+        List<FeedSpec> feeds = parseFeedSpecs(newsProperties.getPipeline().getRssUrl());
+        if (feeds.isEmpty()) {
+            log.warn("未配置 RSS 源");
             return;
         }
         long fetchedAt = System.currentTimeMillis();
         List<NewsMessage> messages = new ArrayList<>();
-        for (SyndEntry entry : entries) {
+        int succeededFeeds = 0;
+        Exception firstFailure = null;
+        for (FeedSpec feed : feeds) {
             try {
-                messages.add(toRawMessage(entry, fetchedAt));
+                List<SyndEntry> entries = fetchRssReed(feed.url());
+                succeededFeeds++;
+                if (entries == null || entries.isEmpty()) {
+                    log.warn("RSS 列表为空 url={}", feed.url());
+                    continue;
+                }
+                for (SyndEntry entry : entries) {
+                    try {
+                        messages.add(toRawMessage(entry, fetchedAt, feed.symbol()));
+                    } catch (Exception e) {
+                        log.warn("跳过无法解析的 RSS 条目 title={} link={}: {}", entry.getTitle(), entry.getLink(), e.getMessage());
+                    }
+                }
             } catch (Exception e) {
-                log.warn("跳过无法解析的 RSS 条目 title={} link={}: {}", entry.getTitle(), entry.getLink(), e.getMessage());
+                if (firstFailure == null) {
+                    firstFailure = e;
+                }
+                log.error("RSS 源抓取失败 url={}", feed.url(), e);
             }
+        }
+        if (succeededFeeds == 0 && firstFailure != null) {
+            throw firstFailure;
+        }
+        if (messages.isEmpty()) {
+            log.warn("本轮 RSS 采集没有可发送条目");
+            return;
         }
         messages.forEach(newsEventPublisher::publishRaw);
         log.info("RSS 采集完成，发送 news.raw {} 条", messages.size());
     }
 
-    private NewsMessage toRawMessage(SyndEntry entry, long fetchedAt) {
+    /**
+     * 支持分号分隔多个 RSS 源：{@code SYMBOL|https://...;SYMBOL2|https://...}。
+     * 没有 SYMBOL 前缀时沿用原标题中的股票代码解析（StockTitan 兼容）。
+     */
+    static List<FeedSpec> parseFeedSpecs(String rawFeeds) {
+        List<FeedSpec> feeds = new ArrayList<>();
+        if (StringUtils.isBlank(rawFeeds)) {
+            return feeds;
+        }
+        for (String candidate : rawFeeds.split(";")) {
+            String spec = candidate.trim();
+            if (spec.isEmpty()) {
+                continue;
+            }
+            String symbol = null;
+            String url = spec;
+            int separator = spec.indexOf('|');
+            if (separator > 0) {
+                String prefix = spec.substring(0, separator).trim();
+                String rest = spec.substring(separator + 1).trim();
+                if (!prefix.isEmpty() && (rest.startsWith("http://") || rest.startsWith("https://"))) {
+                    symbol = prefix.toUpperCase(Locale.ROOT);
+                    url = rest;
+                }
+            }
+            feeds.add(new FeedSpec(symbol, url));
+        }
+        return feeds;
+    }
+
+    private NewsMessage toRawMessage(SyndEntry entry, long fetchedAt, String stockCodeOverride) {
         String rawTitle = entry.getTitle();
         String link = entry.getLink();
         if (StringUtils.isBlank(rawTitle) || StringUtils.isBlank(link)) {
@@ -73,8 +127,10 @@ public class RssServiceImpl implements RssService {
         if (publishedDate == null) {
             throw new IllegalArgumentException("发布时间为空");
         }
-        String parsedTitle = getStockTitle(rawTitle);
-        String stockCode = getStockCode(rawTitle);
+        String parsedTitle = extractStockTitle(rawTitle);
+        String stockCode = StringUtils.isNotBlank(stockCodeOverride)
+                ? stockCodeOverride
+                : extractStockCode(rawTitle);
         return NewsMessage.builder()
                 .rawTitle(rawTitle.trim())
                 .title(parsedTitle)
@@ -113,18 +169,29 @@ public class RssServiceImpl implements RssService {
     }
 
     /**
-     * RSS 标题格式：{title} | {CODE} Stock News
+     * StockTitan 标题格式：{title} | {CODE} Stock News。
+     * 其他 RSS 源没有这个后缀时保留完整标题，避免把标题中的普通 "|" 截断。
      */
-    private String getStockTitle(String title) {
-        return title.split("\\|")[0].trim();
+    static String extractStockTitle(String title) {
+        String[] titleParts = title.split("\\|");
+        if (titleParts.length >= 2 && titleParts[titleParts.length - 1].trim().contains("Stock News")) {
+            return titleParts[0].trim();
+        }
+        return title.trim();
     }
 
-    private String getStockCode(String title) {
-        String[] titleArr = title.split("\\|");
-        String stockStr = titleArr[titleArr.length - 1].trim();
-        if (titleArr.length < 2) {
-            return "";
+    static String extractStockCode(String title) {
+        String[] titleParts = title.split("\\|");
+        if (titleParts.length >= 2) {
+            String tail = titleParts[titleParts.length - 1].trim();
+            int suffix = tail.indexOf("Stock News");
+            if (suffix > 0) {
+                return tail.substring(0, suffix).trim();
+            }
         }
-        return stockStr.split("Stock News")[0].trim();
+        return "";
+    }
+
+    record FeedSpec(String symbol, String url) {
     }
 }

@@ -90,6 +90,9 @@ git clone git@github.com:zzzyjjj/stocks-precision.git /opt/stocks-precision
 
 - `MYSQL_ROOT_PASSWORD`：生产改成强密码
 - `BAIDU_TRANSLATE_*`：翻译（可留空；留空时中文标题会缺失并触发质量规则 WARN）
+- `NEWS_SOURCE`：来源名，必须与质量规则 `SOURCE_WHITELIST` 匹配；仓库内置 `stocktitan`、`yahoo`
+- `NEWS_RSS_URL`：默认 StockTitan；无法访问时可配置多个可访问源，格式为 `SYMBOL|URL;SYMBOL2|URL2`，`SYMBOL` 会作为该源文章的 `stockCode`
+- `NEWS_COLLECT_CRON`：采集 cron，默认 `*/59 * * * * ?`
 - `LLM_BASE_URL`/`LLM_API_KEY`/`LLM_MODEL`：不填会走 `rule-fallback-v1`
 - `NEWS_NOTIFY_ENABLED`：公网演示建议先设 `false`，确认钉钉凭据已轮换后再打开
 - `NEWS_ADMIN_TOKEN`：生产必须设置，保护 `/api/admin/**`

@@ -51,7 +51,7 @@ management:
 # 股票资讯精准性平台。中间件地址全部可用环境变量覆盖。
 news:
   pipeline:
-    source: stocktitan
+    source: ${NEWS_SOURCE:stocktitan}
     rss-url: ${NEWS_RSS_URL:https://www.stocktitan.net/rss}
     collect-enabled: ${NEWS_COLLECT_ENABLED:true}
     collect-cron: ${NEWS_COLLECT_CRON:*/59 * * * * ?}

@@ -82,7 +82,7 @@ rules:
     dimension: VALIDITY
     severity: ERROR
     field: source
-    values: [stocktitan]
+    values: [stocktitan, yahoo]
     message: 来源不在采集白名单
 
   - code: PUBLISHED_TIME_NOT_FUTURE

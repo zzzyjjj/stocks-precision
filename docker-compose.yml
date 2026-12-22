@@ -163,6 +163,9 @@ services:
       COLLECT_SYNC_GTOKEN: ${COLLECT_SYNC_GTOKEN:-}
       NEWS_COLLECT_ENABLED: ${NEWS_COLLECT_ENABLED:-true}
       NEWS_RECONCILE_ENABLED: ${NEWS_RECONCILE_ENABLED:-true}
+      NEWS_SOURCE: ${NEWS_SOURCE:-stocktitan}
+      NEWS_RSS_URL: "${NEWS_RSS_URL:-https://www.stocktitan.net/rss}"
+      NEWS_COLLECT_CRON: "${NEWS_COLLECT_CRON:-*/59 * * * * ?}"
     ports:
       # 默认只允许本机访问；公网部署请用 Nginx/Caddy 反代，或显式把 WEB_BIND 设为 0.0.0.0 并配置防火墙
       - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-6060}:6060"
