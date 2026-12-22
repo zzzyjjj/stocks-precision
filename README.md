@@ -318,7 +318,7 @@ k6 run -e BASE_URL=http://127.0.0.1:6060 -e QUERY=FDA perf/k6-search.js
 | `python` | pytest、合成样例上的规则基线评估 | PR / push / 手工 |
 | `compose-config` | `docker compose config --quiet` 校验全栈 Compose | PR / push / 手工 |
 | `images` | 构建 web、tagger、ES+IK 三个 Docker 镜像；push 时推 GHCR | PR 只构建；push 时发布 |
-| `deploy` | SSH 到服务器 `git pull --ff-only`、用 Actions 临时 token 登录 GHCR、`docker compose pull` + `up -d --no-build` + 健康检查 | 仅 main 且 `DEPLOY_ENABLED=true` |
+| `deploy` | SSH 到服务器 `git pull --ff-only`，基于 Docker Hub 镜像源构建三个镜像，`up -d --no-build` + 健康检查 | 仅 main 且 `DEPLOY_ENABLED=true` |
 
 镜像发布到 GitHub Container Registry：
 
@@ -326,7 +326,7 @@ k6 run -e BASE_URL=http://127.0.0.1:6060 -e QUERY=FDA perf/k6-search.js
 - `ghcr.io/zzzyjjj/stocks-precision-tagger`
 - `ghcr.io/zzzyjjj/stocks-precision-es`
 
-标签包含 `latest`（默认分支）、完整 `sha-<commit>`，tag 推送还包含 tag 名。**GHCR 包默认私有**；SSH 部署 job 会用 Actions 的临时 `GITHUB_TOKEN` 在服务器上登录 GHCR，拉取与本次提交精确对应的 `sha-*` 镜像，**不会在服务器上重新做 Maven/pip 构建**。因此当前受限内存的服务器也能安全部署。临时登录在部署结束后立即 logout，不在服务器持久保存 registry 凭据。
+标签包含 `latest`（默认分支）、完整 `sha-<commit>`，tag 推送还包含 tag 名。**GHCR 包默认私有**。当前部署服务器访问 GHCR 的 CDN 很慢，但 Docker Hub 镜像源正常，因此 `deploy` job **不在服务器上拉 GHCR**，而是 `git pull` 后用 Dockerfile 顺序构建三个镜像再启动；GHCR 镜像继续作为 CI 构建产物和回滚材料。镜像里的 Playwright/Selenium 从旧爬虫代码中移除后，Web 镜像的构建时间和体积也明显下降。
 
 启用真正的服务器部署需要一次性配置服务器和 GitHub Secrets，步骤见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)。没有配置 `DEPLOY_ENABLED` 时，工作流仍然会跑测试、校验 Compose 和发布镜像，不会误触发服务器部署。
 

@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   java:
     runs-on: ubuntu-latest
@@ -110,11 +114,10 @@ jobs:
     # 先在 GitHub 仓库 Settings -> Variables 中设置 DEPLOY_ENABLED=true，
     # 并在 production environment 里配置 DEPLOY_HOST/DEPLOY_USER/DEPLOY_PATH/DEPLOY_SSH_KEY。
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
+    # 这台部署服务器访问 GHCR CDN 很慢，但 Docker Hub 镜像源较快；
+    # 因此服务器直接基于镜像源构建，GHCR 镜像仍作为 CI 产物保留。
     needs: images
     environment: production
-    permissions:
-      contents: read
-      packages: read
     runs-on: ubuntu-latest
     steps:
       - name: Deploy on server over SSH
@@ -124,18 +127,12 @@ jobs:
           DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GHCR_USER: ${{ github.actor }}
-          IMAGE_OWNER: ${{ github.repository_owner }}
-          IMAGE_TAG: sha-${{ github.sha }}
         run: |
           set -euo pipefail
           : "${DEPLOY_HOST:?DEPLOY_HOST is required}"
           : "${DEPLOY_USER:?DEPLOY_USER is required}"
           : "${DEPLOY_PATH:?DEPLOY_PATH is required}"
           : "${DEPLOY_SSH_KEY:?DEPLOY_SSH_KEY is required}"
-          : "${GHCR_TOKEN:?GHCR_TOKEN is required}"
-          : "${IMAGE_TAG:?IMAGE_TAG is required}"
           PORT="${DEPLOY_PORT:-22}"
           install -m 700 -d ~/.ssh
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
@@ -143,19 +140,17 @@ jobs:
           ssh-keyscan -p "$PORT" -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts
           ssh -i ~/.ssh/deploy_key -p "$PORT" "$DEPLOY_USER@$DEPLOY_HOST" 'bash -s' <<REMOTE
           set -euo pipefail
+          export DOCKER_BUILDKIT=1
           cd '$DEPLOY_PATH'
           test -f .env || { echo 'missing .env on server'; exit 1; }
           git fetch origin main
           git checkout main
           git pull --ff-only origin main
-          export WEB_IMAGE="ghcr.io/$IMAGE_OWNER/stocks-precision-web:$IMAGE_TAG"
-          export TAGGER_IMAGE="ghcr.io/$IMAGE_OWNER/stocks-precision-tagger:$IMAGE_TAG"
-          export ES_IMAGE="ghcr.io/$IMAGE_OWNER/stocks-precision-es:$IMAGE_TAG"
-          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
-          trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
-          docker compose pull
+          docker compose build stocks-web
+          docker compose build news-tagger
+          docker compose build elasticsearch
           docker compose up -d --no-build
-          for attempt in \$(seq 1 36); do
+          for attempt in \$(seq 1 60); do
             if docker compose exec -T stocks-web curl -fsS http://localhost:6060/actuator/health >/dev/null 2>&1; then
               echo 'health OK'
               exit 0

@@ -21,7 +21,7 @@
 | `python` | tagger 的 pytest + 合成样例上的 fallback 基线评估 |
 | `compose-config` | 用 `.env.example` 校验 `docker-compose.yml` |
 | `images` | 构建 web / tagger / es-ik 三个镜像；push 时推 GHCR |
-| `deploy` | SSH 到服务器更新代码、登录 GHCR、拉取镜像、Compose 启动、等待健康检查 |
+| `deploy` | SSH 到服务器更新代码、顺序构建三个本地镜像、Compose 启动、等待健康检查 |
 
 ## 2. GitHub Container Registry
 
@@ -38,12 +38,11 @@ ghcr.io/zzzyjjj/stocks-precision-es:sha-<full commit sha>
 
 tag 推送还会生成对应的 tag 名。
 
-GHCR 包默认是 **Private**，但部署不需要你手工维护 registry token：
+GHCR 包默认是 **Private**。它在这条流水线里作为可审计的 CI 产物和回滚材料；当前服务器的 `deploy` job **不拉 GHCR 镜像**，原因是这台服务器访问 GitHub 的 CDN 只有几十 KB/s，拉数 GB 镜像会阻塞部署，而 Docker Hub 镜像源和 Maven 源速度可以接受。因此 CD 采用：
 
-- `deploy` job 有 `packages: read` 权限，使用本次 Actions 的短期 `GITHUB_TOKEN`。
-- 在服务器上执行 `docker login ghcr.io -u <actor> --password-stdin`，拉取与本次 `GITHUB_SHA` 精确对应的 `sha-*` 镜像。
-- 部署命令使用 `docker compose pull` + `docker compose up -d --no-build`，不在服务器上做 Maven/pip 构建。
-- job 结束前 `docker logout ghcr.io`，凭据不会持久化在服务器。
+- `git pull --ff-only` 获取代码；
+- `docker compose build stocks-web`、`build news-tagger`、`build elasticsearch` 顺序构建（Dockerfile 使用了 BuildKit 的 Maven cache mount，Maven JVM 限 `-Xmx512m`）；
+- `docker compose up -d --no-build` 启动。
 
 如果想让别人直接 `docker pull`，打开 GitHub → 个人主页 → Packages → 对应 package → Package settings → Change visibility → Public。
 
@@ -64,7 +63,7 @@ ES_IMAGE=ghcr.io/zzzyjjj/stocks-precision-es:latest
 - Linux 服务器，已安装 Docker Engine 与 Docker Compose v2
 - Git
 - 一个专用部署用户（不建议 root）；该用户需在 `docker` 组中，并能免密访问 GitHub 仓库
-- 服务器可访问 `ghcr.io:443`（拉取应用镜像）和 Docker Hub 或镜像源（MySQL/Redis/Kafka 基础镜像）
+- 服务器可访问 Docker Hub 或镜像源（MySQL/Redis/Kafka/Maven/Python/ES 基础镜像），以及 Maven Central、PyPI 和 IK 插件下载地址；部署本身不依赖 GHCR
 - 对外只开放 SSH 和应用访问端口；MySQL/Redis/Kafka/ES 在本 Compose 里只绑定 `127.0.0.1`
 
 ```bash
@@ -149,19 +148,18 @@ DEPLOY_ENABLED = true
 5. 部署 job 在服务器执行：
 
 ```bash
+export DOCKER_BUILDKIT=1
 git fetch origin main
 git checkout main
 git pull --ff-only origin main
-export WEB_IMAGE="ghcr.io/<owner>/stocks-precision-web:sha-<commit>"
-export TAGGER_IMAGE="ghcr.io/<owner>/stocks-precision-tagger:sha-<commit>"
-export ES_IMAGE="ghcr.io/<owner>/stocks-precision-es:sha-<commit>"
-printenv GHCR_TOKEN | docker login ghcr.io -u <actor> --password-stdin
-docker compose pull
+docker compose build stocks-web
+docker compose build news-tagger
+docker compose build elasticsearch
 docker compose up -d --no-build
 docker compose exec -T stocks-web curl -fsS http://localhost:6060/actuator/health
 ```
 
-`docker compose ps` 和健康检查结果会体现在 Actions 日志；失败时 job 失败，不会用半成品替换线上服务。部署成功后会 `docker logout`。
+三个构建全部成功后才执行 `docker compose up`，任一构建失败都不会替换线上容器。`docker compose ps` 和健康检查结果会体现在 Actions 日志；最多等待 5 分钟，超时 job 失败。
 
 生成部署密钥：
 
@@ -176,7 +174,7 @@ ssh-keygen -t ed25519 -C "stocks-precision-deploy" -f ~/.ssh/stocks_precision_de
 ## 5. 回滚
 
 - 首选：在 main 上 `git revert` 有问题的提交并推送，让工作流重新构建/部署。
-- GHCR 保留旧 `<full sha>` 镜像；需要快速镜像回滚时，把服务器临时环境变量里的三个镜像 tag 指向旧 SHA，再执行 `docker compose pull && docker compose up -d --no-build`。
+- GHCR 保留旧 `<full sha>` 镜像，可作为额外审计/手动回滚材料；当前自动 CD 使用服务器 Git 源码构建，因此自动回滚以 revert 提交为准。
 - 服务器上的 `.env`、数据卷不随代码回滚；MySQL/ES 数据在 `mysql-data` / `es-data` 卷中。
 
 ## 6. 安全提示（重要）

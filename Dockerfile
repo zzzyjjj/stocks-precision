@@ -1,5 +1,6 @@
 # syntax=docker/dockerfile:1.7
 FROM maven:3.9-eclipse-temurin-21 AS build
+ENV MAVEN_OPTS="-Xmx512m -XX:MaxMetaspaceSize=256m"
 WORKDIR /build
 COPY stocks-web/pom.xml ./pom.xml
 COPY stocks-web/src ./src
