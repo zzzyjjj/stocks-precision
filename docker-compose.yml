@@ -97,6 +97,8 @@ services:
     build:
       context: ./ai/tagging
       dockerfile: Dockerfile
+      args:
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-}
     image: "${TAGGER_IMAGE:-stocks-news-tagger:local}"
     container_name: stocks-news-tagger
     mem_limit: 192m

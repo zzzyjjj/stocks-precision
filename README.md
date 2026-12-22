@@ -330,7 +330,7 @@ k6 run -e BASE_URL=http://127.0.0.1:6060 -e QUERY=FDA perf/k6-search.js
 
 启用真正的服务器部署需要一次性配置服务器和 GitHub Secrets，步骤见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)。没有配置 `DEPLOY_ENABLED` 时，工作流仍然会跑测试、校验 Compose 和发布镜像，不会误触发服务器部署。
 
-Compose 已对容器设置 `mem_limit`、JVM 堆上限（Web/Kafka）和 `ES_JAVA_OPTS=-Xms256m -Xmx256m`，也给 MySQL 调低了 buffer pool，适合 3–4GB 内存的小服务器；启动后请用 `docker stats` 关注与同机其他服务的资源占用。国内服务器可在 `.env` 设置可选 `MAVEN_MIRROR_URL=https://maven.aliyun.com/repository/public`，Docker 构建 Web 镜像时会自动走该 Maven 镜像；不设置则沿用 Maven Central。
+Compose 已对容器设置 `mem_limit`、JVM 堆上限（Web/Kafka）和 `ES_JAVA_OPTS=-Xms256m -Xmx256m`，也给 MySQL 调低了 buffer pool，适合 3–4GB 内存的小服务器；启动后请用 `docker stats` 关注与同机其他服务的资源占用。国内服务器可在 `.env` 设置可选 `MAVEN_MIRROR_URL=https://maven.aliyun.com/repository/public` 和 `PIP_INDEX_URL=https://mirrors.tencentyun.com/pypi/simple`，Docker 构建 Web/tagger 镜像时会自动使用；不设置则沿用 Maven Central / PyPI。
 
 ## 11. 已知边界与取舍
 
