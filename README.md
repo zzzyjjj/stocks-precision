@@ -318,7 +318,7 @@ k6 run -e BASE_URL=http://127.0.0.1:6060 -e QUERY=FDA perf/k6-search.js
 | `python` | pytest、合成样例上的规则基线评估 | PR / push / 手工 |
 | `compose-config` | `docker compose config --quiet` 校验全栈 Compose | PR / push / 手工 |
 | `images` | 构建 web、tagger、ES+IK 三个 Docker 镜像；push 时推 GHCR | PR 只构建；push 时发布 |
-| `deploy` | SSH 到服务器 `git pull --ff-only` + `docker compose up -d --build` + 健康检查 | 仅 main 且 `DEPLOY_ENABLED=true` |
+| `deploy` | SSH 到服务器 `git pull --ff-only`、用 Actions 临时 token 登录 GHCR、`docker compose pull` + `up -d --no-build` + 健康检查 | 仅 main 且 `DEPLOY_ENABLED=true` |
 
 镜像发布到 GitHub Container Registry：
 
@@ -326,9 +326,11 @@ k6 run -e BASE_URL=http://127.0.0.1:6060 -e QUERY=FDA perf/k6-search.js
 - `ghcr.io/zzzyjjj/stocks-precision-tagger`
 - `ghcr.io/zzzyjjj/stocks-precision-es`
 
-标签包含 `latest`（默认分支）、`sha-<commit>`，tag 推送还包含 tag 名。**GHCR 包默认私有**，如需公开请在 Package settings 里改 visibility；SSH 部署 job 不依赖 GHCR 拉取权限，它直接 `git pull` 后在服务器构建。
+标签包含 `latest`（默认分支）、完整 `sha-<commit>`，tag 推送还包含 tag 名。**GHCR 包默认私有**；SSH 部署 job 会用 Actions 的临时 `GITHUB_TOKEN` 在服务器上登录 GHCR，拉取与本次提交精确对应的 `sha-*` 镜像，**不会在服务器上重新做 Maven/pip 构建**。因此当前受限内存的服务器也能安全部署。临时登录在部署结束后立即 logout，不在服务器持久保存 registry 凭据。
 
 启用真正的服务器部署需要一次性配置服务器和 GitHub Secrets，步骤见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)。没有配置 `DEPLOY_ENABLED` 时，工作流仍然会跑测试、校验 Compose 和发布镜像，不会误触发服务器部署。
+
+Compose 已对容器设置 `mem_limit`、JVM 堆上限（Web/Kafka）和 `ES_JAVA_OPTS=-Xms256m -Xmx256m`，也给 MySQL 调低了 buffer pool，适合 3–4GB 内存的小服务器；启动后请用 `docker stats` 关注与同机其他服务的资源占用。
 
 ## 11. 已知边界与取舍
 

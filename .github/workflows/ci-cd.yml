@@ -92,7 +92,7 @@ jobs:
           tags: |
             type=ref,event=branch
             type=ref,event=tag
-            type=sha
+            type=sha,format=long
             type=raw,value=latest,enable={{is_default_branch}}
       - name: Build image (publish on push to main or v* tag)
         uses: docker/build-push-action@v6
@@ -112,6 +112,9 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
     needs: images
     environment: production
+    permissions:
+      contents: read
+      packages: read
     runs-on: ubuntu-latest
     steps:
       - name: Deploy on server over SSH
@@ -121,12 +124,18 @@ jobs:
           DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+          IMAGE_OWNER: ${{ github.repository_owner }}
+          IMAGE_TAG: sha-${{ github.sha }}
         run: |
           set -euo pipefail
           : "${DEPLOY_HOST:?DEPLOY_HOST is required}"
           : "${DEPLOY_USER:?DEPLOY_USER is required}"
           : "${DEPLOY_PATH:?DEPLOY_PATH is required}"
           : "${DEPLOY_SSH_KEY:?DEPLOY_SSH_KEY is required}"
+          : "${GHCR_TOKEN:?GHCR_TOKEN is required}"
+          : "${IMAGE_TAG:?IMAGE_TAG is required}"
           PORT="${DEPLOY_PORT:-22}"
           install -m 700 -d ~/.ssh
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
@@ -139,7 +148,13 @@ jobs:
           git fetch origin main
           git checkout main
           git pull --ff-only origin main
-          docker compose up -d --build
+          export WEB_IMAGE="ghcr.io/$IMAGE_OWNER/stocks-precision-web:$IMAGE_TAG"
+          export TAGGER_IMAGE="ghcr.io/$IMAGE_OWNER/stocks-precision-tagger:$IMAGE_TAG"
+          export ES_IMAGE="ghcr.io/$IMAGE_OWNER/stocks-precision-es:$IMAGE_TAG"
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+          trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
+          docker compose pull
+          docker compose up -d --no-build
           for attempt in \$(seq 1 36); do
             if docker compose exec -T stocks-web curl -fsS http://localhost:6060/actuator/health >/dev/null 2>&1; then
               echo 'health OK'

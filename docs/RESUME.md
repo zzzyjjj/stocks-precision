@@ -21,7 +21,7 @@ GitHub：<https://github.com/zzzyjjj/stocks-precision>
 
 ## 备选第 5 条
 
-- 使用 GitHub Actions 完成 Java/Python 单测、Compose 配置校验、三镜像构建与 GHCR 发布；预留基于 SSH 的 CD，可在服务器上自动执行 `git pull` + `docker compose up -d --build` 并做健康检查。Docker Compose 一键启动 MySQL、Redis、Kafka、带 IK 插件的 ES、tagger 与 Java 服务。
+- 使用 GitHub Actions 完成 Java/Python 单测、Compose 配置校验、三镜像构建与 GHCR 发布；SSH CD 在服务器上自动 `git pull`，用临时 GITHUB_TOKEN 登录 GHCR，拉取精确 `sha-*` 镜像后执行 `docker compose up -d --no-build` 并做健康检查。Docker Compose 一键启动 MySQL、Redis、Kafka、带 IK 插件的 ES、tagger 与 Java 服务。
 
 ## 面试前必须补齐的数据
 

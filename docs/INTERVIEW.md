@@ -154,13 +154,13 @@
 - 工作流在 `.github/workflows/ci-cd.yml`：PR/push 触发 Java 单测+打包、Python pytest+离线评估、`docker compose config` 校验；`images` job 用 matrix 构建 web/tagger/es 三个镜像。
 - `push main` 时才会登录 GHCR 并推送镜像，tag 推送发布带 tag 的镜像；PR 只构建不推送。
 - 部署默认关闭，通过仓库变量 `DEPLOY_ENABLED=true` 显式打开；SSH 的 host/user/path/key 全部放 GitHub `production` environment 的 Secrets，不进仓库。
-- CD 在服务器上不是直接 `docker compose pull`，而是 `git pull --ff-only` 后用同一套 Compose 重建，并要求 `.env` 存在；随后通过 `docker compose exec stocks-web curl` 轮询 `/actuator/health` 判定成功。
-- 为什么不在服务器上自动拉 GHCR：当前 GHCR 包默认私有，避免为了部署再额外分发 registry token；镜像发布仍作为可审计的构建产物和回滚材料。后续可以把部署切换到 GHCR 拉取。
+- CD 在服务器上执行 `git fetch/checkout main` + `git pull --ff-only`，然后用该 job 的临时 `GITHUB_TOKEN` 登录 GHCR，拉取和本次 `GITHUB_SHA` 对应的 `sha-*` 镜像，执行 `docker compose pull` + `docker compose up -d --no-build`，再通过 `docker compose exec stocks-web curl` 轮询 `/actuator/health`。job 结束前自动 `docker logout`。
+- 为什么不让服务器重新构建：服务器 4 核 3.3GB，同机还跑着别的站点；把构建放在 GitHub Actions，用长 SHA tag 部署，既省内存，又能保证部署产物与提交一一对应、可回滚。GHCR 包保持私有，部署 job 使用短生命周期 token 拉取。
 - 密钥方面：历史 Gitee 仓库里曾提交过 `.env`，所以公开 GitHub 仓库使用干净历史；旧百度翻译/DingTalk 凭据应全部轮换，新的凭据只放服务器 `.env` 或 GitHub Secrets。
 
 ## 22. CD 失败时怎么回滚、怎么保证安全？
 
-- 代码回滚优先 `git revert` 后重新 push 让工作流重建；GHCR 保留旧 `sha-*` 镜像可用于快速恢复。
-- 部署策略使用 `git pull --ff-only`，服务器本地改动导致 pull 失败会直接让 job 失败，而不是静默覆盖。
+- 代码回滚优先 `git revert` 后重新 push 让工作流重建；GHCR 保留旧 `sha-*` 镜像可用于快速恢复（部署时把 `.env` 里的镜像 tag 改成旧 SHA 并 `docker compose up -d --no-build`）。
+- 部署策略使用 `git pull --ff-only`，服务器本地改动导致 pull 失败会直接让 job 失败，而不是静默覆盖。服务器访问 GitHub 443 异常时，使用只读 Deploy Key 的 SSH remote，仍是同一套 `git pull`。
 - MySQL/ES 数据在 named volume 中，代码回滚不动数据卷；数据库 migration 要有备份与单独步骤，不放进自动部署脚本。
 - 服务器只暴露 SSH 和反向代理的 80/443；MySQL/Redis/Kafka/ES 与 Java 端口默认绑定 `127.0.0.1`，公网访问走 Nginx/Caddy。
