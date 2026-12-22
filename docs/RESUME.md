@@ -6,6 +6,8 @@
 
 **股票资讯数据精准性平台（Java / Spring Boot / Kafka / MySQL / Elasticsearch / Python / LLM）**
 
+GitHub：<https://github.com/zzzyjjj/stocks-precision>
+
 ## 一句话定位
 
 把原有 RSS 股票资讯采集系统升级为面向资讯/舆情场景的数据精准性平台：采集、清洗、去重、打标、检索、质量监控、对账全链路，可重放、可解释、可度量。

@@ -68,11 +68,12 @@ jobs:
           - name: tagger
             image: stocks-precision-tagger
             context: ai/tagging
-            file: Dockerfile
+            # file 由 buildx 相对仓库根解析，不是相对 context
+            file: ai/tagging/Dockerfile
           - name: es
             image: stocks-precision-es
             context: infra/elasticsearch
-            file: Dockerfile
+            file: infra/elasticsearch/Dockerfile
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
