@@ -17,7 +17,7 @@ GitHub：<https://github.com/zzzyjjj/stocks-precision>
 1. **数据同步链路**：设计并实现“RSS 采集 → Kafka → Spring Boot 清洗入库 → Python LLM 打标 → Elasticsearch 检索”的近实时资讯数据链路；以归一化 URL 的 SHA-256 唯一键 + 消费端补发指针实现幂等与故障恢复，覆盖日增 `<X>` 条资讯（当前历史库 3925 行，已迁移 3051 条 ACTIVE 主记录）。
 2. **检索与索引**：基于 Elasticsearch 完成资讯索引与查询设计（IK 分词、text/keyword 多字段 mapping、filter 上下文、聚合、高亮、search_after 游标分页、别名切换与 bulk 回填）；本机 20 并发/2000 请求压测 QPS 964.85，P95 31.25ms，P99 39.95ms，0 错误；全量回填 3148 篇 Active 资讯并验证两页 search_after 无重叠。
 3. **质量规则与对账**：实现 YAML 配置驱动的五维数据质量规则引擎（完整性、有效性、唯一性、时效性、一致性），逐条记录质量结果，ERROR 阻断/隔离、WARN 只告警；实现 MySQL↔ES 定时对账（数量 + mget 抽样 + 回查），输出 missing/extra 明细与通过结果；对 3925 行历史数据重算质量规则，暴露 858 条 URL 重复、16 条缺链接、3755 条缺中文标题等问题；首轮新数据 97 篇质量通过率 95.74%。
-4. **LLM 打标与工程化**：实现 Python LLM 打标消费者（JSON Schema 校验、重试、Redis 缓存、无 key 规则降级、至少一次消费）及人工标注评估脚本（accuracy 置信区间、macro-F1、主题/实体 micro-F1、重要度 MAE）；补充 28 个 JUnit 5 与 6 个 pytest 单测、Docker Compose、Prometheus 消费积压指标、只读看板与 k6 压测脚本。
+4. **LLM 打标与工程化**：实现 Python LLM 打标消费者（JSON Schema 校验、重试、Redis 缓存、无 key 规则降级、至少一次消费）及人工标注评估脚本（accuracy 置信区间、macro-F1、主题/实体 micro-F1、重要度 MAE）；补充 28 个 JUnit 5 与 6 个 pytest 单测、Docker Compose、Prometheus 消费积压指标、桌面/手机自适应只读看板与 k6 压测脚本。
 
 ## 备选第 5 条
 

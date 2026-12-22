@@ -10,7 +10,11 @@ GitHub：<https://github.com/zzzyjjj/stocks-precision>
 
 ![数据精准性看板](docs/dashboard.png)
 
-_本机联调截图：3148 篇资讯、97 篇新数据质量通过率 95.74%、ES 检索与差错明细。_
+手机端自适应（390px 视口）：
+
+<img src="docs/dashboard-mobile.png" alt="手机端数据精准性看板" width="320">
+
+_桌面端为本机联调截图；手机端为线上版本实测。640px 以下表单纵向铺满、指标两列（≤360px 单列）、差错表格转为卡片，320/360/390px 视口均无横向溢出。_
 
 ## 1. 解决什么问题
 
