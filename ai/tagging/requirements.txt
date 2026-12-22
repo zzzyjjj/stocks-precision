@@ -1,0 +1,5 @@
+confluent-kafka>=2.3,<3
+jsonschema>=4.20,<5
+requests>=2.31,<3
+redis>=5,<7
+pytest>=8,<10

@@ -1,0 +1,133 @@
+# 数据质量规则（配置化，新增同类规则只改此文件）。
+# 维度：COMPLETENESS 完整性 / VALIDITY 有效性 / UNIQUENESS 唯一性
+#       / TIMELINESS 时效性 / CONSISTENCY 一致性
+# 严重级别：ERROR 会阻断资讯进入 clean→tagged→ES 主链路；WARN 只记录告警。
+rules:
+  - code: STOCK_CODE_REQUIRED
+    name: 股票代码必填
+    type: REQUIRED
+    dimension: COMPLETENESS
+    severity: ERROR
+    field: stockCode
+    message: 股票代码为空
+
+  - code: TITLE_REQUIRED
+    name: 标题必填
+    type: REQUIRED
+    dimension: COMPLETENESS
+    severity: ERROR
+    field: title
+    message: 标题为空
+
+  - code: TITLE_ZH_REQUIRED
+    name: 中文标题已生成
+    type: REQUIRED
+    dimension: COMPLETENESS
+    severity: WARN
+    field: titleZh
+    message: 中文标题为空，需检查翻译任务
+
+  - code: LINK_REQUIRED
+    name: 原文链接必填
+    type: REQUIRED
+    dimension: COMPLETENESS
+    severity: ERROR
+    field: link
+    message: 原文链接为空
+
+  - code: SOURCE_REQUIRED
+    name: 来源必填
+    type: REQUIRED
+    dimension: COMPLETENESS
+    severity: ERROR
+    field: source
+    message: 数据来源为空
+
+  - code: PUBLISHED_AT_REQUIRED
+    name: 发布时间必填
+    type: REQUIRED
+    dimension: COMPLETENESS
+    severity: ERROR
+    field: pubDateGmt
+    message: 发布时间为空
+
+  - code: FETCHED_AT_REQUIRED
+    name: 采集时间必填
+    type: REQUIRED
+    dimension: COMPLETENESS
+    severity: ERROR
+    field: fetchedAt
+    message: 采集时间为空
+
+  - code: STOCK_CODE_FORMAT
+    name: 股票代码格式合法
+    type: REGEX
+    dimension: VALIDITY
+    severity: ERROR
+    field: stockCode
+    pattern: '^[A-Z0-9][A-Z0-9.-]{0,19}$'
+    message: 股票代码格式不合法
+
+  - code: LINK_URL_VALID
+    name: 链接为合法 HTTP(S) URL
+    type: URL
+    dimension: VALIDITY
+    severity: ERROR
+    field: link
+    message: 链接不是合法 URL
+
+  - code: SOURCE_WHITELIST
+    name: 来源在白名单内
+    type: ENUM
+    dimension: VALIDITY
+    severity: ERROR
+    field: source
+    values: [stocktitan]
+    message: 来源不在采集白名单
+
+  - code: PUBLISHED_TIME_NOT_FUTURE
+    name: 发布时间不能明显晚于当前时间
+    type: NOT_FUTURE
+    dimension: VALIDITY
+    severity: ERROR
+    field: pubDateGmt
+    toleranceMinutes: 15
+    message: 发布时间晚于服务器时间，疑似时区或源数据错误
+
+  - code: BJ_TIME_OFFSET
+    name: 北京时间与 GMT 时间偏移一致
+    type: TIME_OFFSET
+    dimension: CONSISTENCY
+    severity: ERROR
+    field: pubDateGmt
+    otherField: pubDateBj
+    offsetHours: 8
+    message: 北京时间与 GMT 时间不一致
+
+  - code: URL_DEDUP
+    name: URL 精确去重
+    type: DEDUP_URL
+    dimension: UNIQUENESS
+    severity: ERROR
+    field: link
+    message: 归一化 URL 已存在
+
+  - code: SIMHASH_DEDUP
+    name: 标题 SimHash 近似重复检测
+    type: DEDUP_SIMHASH
+    dimension: UNIQUENESS
+    severity: WARN
+    field: simhash
+    maxHammingDistance: 3
+    candidateDays: 7
+    message: 标题与近 7 天资讯高度相似
+
+  - code: INGEST_LATENCY
+    name: 采集时效性
+    type: MAX_LATENCY
+    dimension: TIMELINESS
+    severity: WARN
+    field: pubDateGmt
+    otherField: fetchedAt
+    maxHours: 24
+    message: 资讯采集延迟超过 24 小时

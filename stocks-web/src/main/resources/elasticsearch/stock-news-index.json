@@ -1,0 +1,55 @@
+{
+  "settings": {
+    "number_of_shards": 1,
+    "number_of_replicas": 0,
+    "refresh_interval": "1s"
+  },
+  "mappings": {
+    "dynamic": "strict",
+    "properties": {
+      "id": { "type": "keyword" },
+      "stockCode": { "type": "keyword" },
+      "title": {
+        "type": "text",
+        "analyzer": "ik_max_word",
+        "search_analyzer": "ik_smart",
+        "fields": {
+          "keyword": { "type": "keyword", "ignore_above": 512 }
+        }
+      },
+      "titleZh": {
+        "type": "text",
+        "analyzer": "ik_max_word",
+        "search_analyzer": "ik_smart"
+      },
+      "summary": {
+        "type": "text",
+        "analyzer": "ik_max_word",
+        "search_analyzer": "ik_smart"
+      },
+      "content": {
+        "type": "text",
+        "analyzer": "ik_max_word",
+        "search_analyzer": "ik_smart"
+      },
+      "link": { "type": "keyword", "ignore_above": 1024 },
+      "source": { "type": "keyword" },
+      "tags": { "type": "keyword" },
+      "sentiment": { "type": "keyword" },
+      "topics": { "type": "keyword" },
+      "entities": { "type": "keyword" },
+      "importance": { "type": "byte" },
+      "llmModel": { "type": "keyword" },
+      "status": { "type": "keyword" },
+      "publishedAt": { "type": "date" },
+      "publishedAtMillis": { "type": "long" },
+      "fetchedAt": { "type": "date" },
+      "fetchedAtMillis": { "type": "long" },
+      "taggedAtMillis": { "type": "long" },
+      "indexedAtMillis": { "type": "long" },
+      "urlHash": { "type": "keyword" },
+      "contentHash": { "type": "keyword" },
+      "simhash": { "type": "keyword" }
+    }
+  }
+}

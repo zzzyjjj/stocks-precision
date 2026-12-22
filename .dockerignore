@@ -1,0 +1,12 @@
+.git
+.github
+.idea
+.tmp
+.tools
+.venv
+.env
+**/.env
+**/target
+*.log
+docs
+stocks-web/src/main/resources/.env

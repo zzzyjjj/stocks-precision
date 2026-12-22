@@ -1,0 +1,96 @@
+spring:
+  application:
+    name: stocks-dev
+  profiles:
+    active: dev
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:127.0.0.1:9092}
+    admin:
+      # 不在启动扫描阶段自动建 topic，避免 Kafka 不可用时阻塞应用启动。
+      # 由 NewsKafkaInitializer 在应用就绪后创建/重试，故障恢复后自动补齐。
+      auto-create: false
+      fail-fast: false
+
+logging:
+  level:
+    root: info
+
+# MyBatisPlus 的配置
+mybatis-plus:
+  global-config:
+    db-config:
+      id-type:
+      update-strategy: not_empty
+  mapper-locations: classpath*:/mappers/*.xml
+
+baidu:
+  translate:
+    host: ${BAIDU_TRANSLATE_HOST:}
+    appid: ${BAIDU_TRANSLATE_APPID:}
+    securityKey: ${BAIDU_TRANSLATE_SECURITYKEY:}
+
+dingding:
+  token: ${DINGDING_TOKEN:}
+  secret: ${DINGDING_SECRET:}
+  userid: ${DINGDING_USER_ID:}
+
+# 采集同步接口鉴权，对方请求头需带 gtoken
+collect:
+  sync:
+    gtoken: ${COLLECT_SYNC_GTOKEN:}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
+
+# 股票资讯精准性平台。中间件地址全部可用环境变量覆盖。
+news:
+  pipeline:
+    source: stocktitan
+    rss-url: ${NEWS_RSS_URL:https://www.stocktitan.net/rss}
+    collect-enabled: ${NEWS_COLLECT_ENABLED:true}
+    collect-cron: ${NEWS_COLLECT_CRON:*/59 * * * * ?}
+    raw-topic: ${NEWS_RAW_TOPIC:news.raw}
+    clean-topic: ${NEWS_CLEAN_TOPIC:news.clean}
+    tagged-topic: ${NEWS_TAGGED_TOPIC:news.tagged}
+    dlq-topic: ${NEWS_DLQ_TOPIC:news.dlq}
+    clean-group: ${NEWS_CLEAN_GROUP:news-cleaner}
+    index-group: ${NEWS_INDEX_GROUP:news-indexer}
+    tagger-group: ${NEWS_TAGGER_GROUP:news-tagger}
+    partitions: 3
+    consumer-concurrency: 3
+    retry-attempts: 3
+    retry-backoff-ms: 1000
+    send-timeout-seconds: 5
+    translation:
+      enabled: ${NEWS_TRANSLATION_ENABLED:true}
+      retries: 2
+    notify:
+      enabled: ${NEWS_NOTIFY_ENABLED:true}
+    admin:
+      token: ${NEWS_ADMIN_TOKEN:}
+  search:
+    uris: ${ES_URIS:http://127.0.0.1:9200}
+    index: ${ES_INDEX:stock_news_v1}
+    alias: ${ES_ALIAS:stock_news_read}
+    reindex-batch-size: 500
+    max-page-size: 100
+  quality:
+    rules-file: classpath:quality-rules.yml
+  reconcile:
+    enabled: ${NEWS_RECONCILE_ENABLED:true}
+    cron: ${NEWS_RECONCILE_CRON:0 */10 * * * ?}
+    lookback-hours: 24
+    sample-size: 500
+    grace-minutes: 5
+
+#baidu:
+#  translate:
+#    host: https://fanyi-api.baidu.com/api/trans/vip/translate
+#    appid:
+#    securityKey:

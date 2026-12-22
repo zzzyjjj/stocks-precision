@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stocks Precision · 股票资讯数据精准性平台</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --panel: #ffffff;
+      --ink: #162033;
+      --muted: #64708a;
+      --line: #e3e9f3;
+      --brand: #0b7a75;
+      --positive: #138a5b;
+      --negative: #c0392b;
+      --warn: #b26a00;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif; }
+    header { background: linear-gradient(120deg, #073c3a, #0b7a75); color: white; padding: 28px 32px 34px; }
+    header h1 { margin: 0 0 6px; font-size: 24px; letter-spacing: .3px; }
+    header p { margin: 0; opacity: .82; }
+    main { max-width: 1240px; margin: -18px auto 40px; padding: 0 20px; }
+    .grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+    .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 8px 22px rgba(18, 35, 60, .04); }
+    .metric { padding: 16px; }
+    .metric .label { color: var(--muted); font-size: 12px; }
+    .metric .value { font-size: 25px; font-weight: 700; margin-top: 2px; }
+    .metric .meta { color: var(--muted); font-size: 12px; }
+    .section { padding: 18px 20px; margin-top: 14px; }
+    .section h2 { margin: 0 0 12px; font-size: 16px; }
+    .row { display: flex; gap: 14px; align-items: flex-start; }
+    .grow { flex: 1; min-width: 0; }
+    .bar-row { display: grid; grid-template-columns: 96px 1fr 68px; align-items: center; gap: 10px; margin: 9px 0; }
+    .bar { height: 8px; background: #edf2f8; border-radius: 99px; overflow: hidden; }
+    .bar > i { display: block; height: 100%; background: linear-gradient(90deg, #0b7a75, #46b5a8); border-radius: 99px; }
+    .bar-row .rate { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+    form { display: flex; flex-wrap: wrap; gap: 8px; }
+    input, select, button { font: inherit; border: 1px solid var(--line); border-radius: 9px; padding: 8px 11px; background: white; color: var(--ink); }
+    input { min-width: 200px; }
+    button { background: var(--brand); border-color: var(--brand); color: white; cursor: pointer; }
+    button.ghost { background: white; color: var(--brand); }
+    button:disabled { opacity: .5; cursor: default; }
+    .hint { color: var(--muted); font-size: 12px; margin-top: 8px; }
+    .news { border-top: 1px solid var(--line); padding: 13px 0; }
+    .news:first-child { border-top: 0; }
+    .news h3 { margin: 0 0 3px; font-size: 14px; }
+    .news h3 a { color: var(--ink); text-decoration: none; }
+    .news h3 a:hover { color: var(--brand); }
+    .news .zh { color: #3f4d65; margin: 0 0 6px; font-size: 13px; }
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tag { background: #eef4f8; color: #3c5366; border-radius: 6px; padding: 1px 6px; font-size: 11px; }
+    .sentiment-POSITIVE { color: var(--positive); }
+    .sentiment-NEGATIVE { color: var(--negative); }
+    .sentiment-NEUTRAL, .sentiment-UNKNOWN { color: var(--muted); }
+    .meta { color: var(--muted); font-size: 12px; }
+    em { font-style: normal; background: #fff1b8; padding: 0 2px; border-radius: 2px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; }
+    .error { color: var(--negative); }
+    .empty { color: var(--muted); padding: 12px 0; }
+    .split { display: grid; grid-template-columns: 1.1fr .9fr; gap: 14px; }
+    @media (max-width: 980px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .split { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Stocks Precision · 股票资讯数据精准性平台</h1>
+  <p>Kafka 同步 / MySQL 事实源 / Elasticsearch 检索 / 五维质量规则 / LLM 打标与对账</p>
+</header>
+<main>
+  <div class="grid" id="metrics">
+    <div class="panel metric"><div class="label">加载中</div><div class="value">—</div></div>
+  </div>
+
+  <div class="split">
+    <section class="panel section">
+      <h2>质量报告 <span class="meta" id="quality-range"></span></h2>
+      <div id="dimensions"></div>
+      <div class="hint">通过率 = 该维度通过的规则结果 / 已执行规则结果。ERROR 会隔离，WARN 仅告警。</div>
+    </section>
+    <section class="panel section">
+      <h2>最近差错明细</h2>
+      <div id="violations"><div class="empty">加载中…</div></div>
+    </section>
+  </div>
+
+  <section class="panel section">
+    <h2>资讯检索</h2>
+    <form id="search-form">
+      <input id="q" placeholder="全文关键词，例如 FDA / revenue / AI">
+      <input id="stockCode" placeholder="股票代码，例如 HIVE" style="min-width:140px">
+      <select id="sentiment">
+        <option value="">全部情绪</option>
+        <option value="POSITIVE">POSITIVE</option>
+        <option value="NEUTRAL">NEUTRAL</option>
+        <option value="NEGATIVE">NEGATIVE</option>
+        <option value="UNKNOWN">UNKNOWN</option>
+      </select>
+      <button type="submit">检索</button>
+      <button type="button" class="ghost" id="clear">重置</button>
+    </form>
+    <div class="hint" id="search-hint">全文检索走 must.multi_match，精确条件走 filter；分页使用 search_after 游标。</div>
+    <div id="hits"></div>
+    <button type="button" class="ghost" id="more" style="display:none; margin-top:10px">加载下一页</button>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const state = { cursor: null, loading: false };
+
+function esc(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[ch]));
+}
+function em(value) {
+  return esc(value).replace(/&lt;em&gt;/g, '<em>').replace(/&lt;\/em&gt;/g, '</em>');
+}
+function pct(value) { return Number(value || 0).toFixed(2) + '%'; }
+function when(value) {
+  if (!value) return '—';
+  const date = new Date(value);
+  return isNaN(date) ? value : date.toLocaleString('zh-CN', { hour12: false });
+}
+async function json(url, options) {
+  const response = await fetch(url, options);
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(body.msg || `请求失败 (${response.status})`);
+  return body;
+}
+
+const dimensionLabel = {
+  COMPLETENESS: '完整性', VALIDITY: '有效性', UNIQUENESS: '唯一性',
+  TIMELINESS: '时效性', CONSISTENCY: '一致性'
+};
+
+async function loadQuality() {
+  try {
+    const report = await json('/api/quality/report');
+    $('quality-range').textContent = `${report.from.slice(0, 10)} ~ ${report.to.slice(0, 10)}`;
+    const entries = Object.entries(report.dimensions || {});
+    const metrics = [
+      ['评估文章', report.evaluatedArticles, '近 7 天'],
+      ['规则通过率', pct(report.passRate), `${report.passedRules}/${report.evaluatedRules} 条规则`],
+      ...entries.map(([name, d]) => [dimensionLabel[name] || name, pct(d.passRate), `${d.passed}/${d.evaluated}`])
+    ];
+    $('metrics').innerHTML = metrics.map(([label, value, meta]) =>
+      `<div class="panel metric"><div class="label">${esc(label)}</div><div class="value">${esc(value)}</div><div class="meta">${esc(meta)}</div></div>`
+    ).join('');
+    $('dimensions').innerHTML = entries.map(([name, d]) => `
+      <div class="bar-row">
+        <span>${esc(dimensionLabel[name] || name)}</span>
+        <span class="bar"><i style="width:${Math.max(0, Math.min(100, Number(d.passRate)))}%"></i></span>
+        <span class="rate">${pct(d.passRate)}</span>
+      </div>`).join('') || '<div class="empty">暂无质量结果，请先让采集链路运行或执行质量重算。</div>';
+  } catch (error) {
+    $('dimensions').innerHTML = `<div class="error">${esc(error.message)}</div>`;
+  }
+}
+
+async function loadViolations() {
+  try {
+    const rows = await json('/api/quality/violations?limit=12');
+    if (!rows.length) {
+      $('violations').innerHTML = '<div class="empty">暂无失败规则。</div>';
+      return;
+    }
+    $('violations').innerHTML = `<table><thead><tr><th>文章</th><th>规则</th><th>级别</th><th>说明</th></tr></thead><tbody>` +
+      rows.map((r) => `<tr>
+        <td class="meta">${esc(r.articleId)}</td>
+        <td>${esc(r.ruleCode)}</td>
+        <td class="error">${esc(r.severity)}</td>
+        <td>${esc(r.message)}</td>
+      </tr>`).join('') + '</tbody></table>';
+  } catch (error) {
+    $('violations').innerHTML = `<div class="error">${esc(error.message)}</div>`;
+  }
+}
+
+function renderHits(payload, append) {
+  const target = $('hits');
+  if (!append) target.innerHTML = '';
+  const hits = payload.hits || [];
+  if (!hits.length && !append) {
+    target.innerHTML = '<div class="empty">没有命中。先确认 Kafka/ES/tagger 已启动，或让调度器采集一轮。</div>';
+    return;
+  }
+  const html = hits.map((hit) => {
+    const title = (hit.highlights && hit.highlights.title && hit.highlights.title[0]) || hit.title || '(无标题)';
+    const zh = hit.titleZh || '';
+    const topics = (hit.topics || []).map((t) => `<span class="tag">${esc(t)}</span>`).join('');
+    const entities = (hit.entities || []).map((e) => `<span class="tag">${esc(e)}</span>`).join('');
+    return `<article class="news">
+      <h3>${hit.link ? `<a href="${esc(hit.link)}" target="_blank" rel="noopener">${em(title)}</a>` : em(title)}</h3>
+      <p class="zh">${esc(zh)}</p>
+      <div class="tags">
+        <span class="tag">${esc(hit.stockCode)}</span>
+        <span class="tag sentiment-${esc(hit.sentiment || 'UNKNOWN')}">${esc(hit.sentiment || '—')}</span>
+        ${topics}${entities}
+      </div>
+      <div class="meta">${when(hit.publishedAt)} · ${esc(hit.source || '')} · ${esc(hit.llmModel || '未打标')}</div>
+    </article>`;
+  }).join('');
+  target.insertAdjacentHTML('beforeend', html);
+  state.cursor = payload.cursor || null;
+  $('more').style.display = state.cursor ? 'inline-block' : 'none';
+  $('search-hint').textContent = `命中 ${payload.total} 条 · ES 耗时 ${payload.tookMs} ms`;
+}
+
+async function search(append = false) {
+  if (state.loading) return;
+  state.loading = true;
+  $('more').disabled = true;
+  try {
+    const params = new URLSearchParams({ pageSize: '10' });
+    const q = $('q').value.trim();
+    const stockCode = $('stockCode').value.trim();
+    const sentiment = $('sentiment').value;
+    if (q) params.set('q', q);
+    if (stockCode) params.set('stockCode', stockCode);
+    if (sentiment) params.set('sentiment', sentiment);
+    if (append && state.cursor) params.set('cursor', state.cursor);
+    const payload = await json('/api/news/search?' + params.toString());
+    renderHits(payload, append);
+  } catch (error) {
+    if (!append) $('hits').innerHTML = `<div class="error">${esc(error.message)}</div>`;
+    $('search-hint').textContent = '检索依赖 Elasticsearch，确认 ES 已启动且索引已初始化。';
+  } finally {
+    state.loading = false;
+    $('more').disabled = false;
+  }
+}
+
+$('search-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  state.cursor = null;
+  search(false);
+});
+$('clear').addEventListener('click', () => {
+  $('q').value = '';
+  $('stockCode').value = '';
+  $('sentiment').value = '';
+  state.cursor = null;
+  search(false);
+});
+$('more').addEventListener('click', () => search(true));
+
+loadQuality();
+loadViolations();
+search(false);
+</script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+{
+  "measuredAt": "2026-12-22",
+  "environment": {
+    "host": "Windows 11",
+    "java": "OpenJDK 21",
+    "springBoot": "4.0.4",
+    "mysql": "8.0.19",
+    "kafka": "4.1.2 (Maven distribution, local KRaft)",
+    "elasticsearch": "8.15.0 + analysis-ik 8.15.0",
+    "index": "single shard, 0 replicas",
+    "documents": 3148
+  },
+  "command": "python perf/search_load.py --query FDA --page-size 10 --concurrency 20 --requests 2000",
+  "endpoint": "/api/news/search?q=FDA&pageSize=10",
+  "concurrency": 20,
+  "requests": 2000,
+  "successes": 2000,
+  "errors": 0,
+  "elapsedSeconds": 2.073,
+  "qps": 964.85,
+  "latencyMs": {
+    "mean": 20.22,
+    "p50": 19.04,
+    "p95": 31.25,
+    "p99": 39.95
+  },
+  "notes": [
+    "热索引、单机、localhost 请求；不是生产容量结论。",
+    "脚本通过 HTTP status==200 判定成功；ApacheBench 会因 tookMs 位数变化误报 Length failed。",
+    "同目录 k6-search.js 可在目标环境复测。"
+  ]
+}
