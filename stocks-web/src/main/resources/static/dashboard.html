@@ -23,7 +23,7 @@
     header p { margin: 0; opacity: .82; }
     main { max-width: 1240px; margin: -18px auto 40px; padding: 0 20px; }
     .grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
-    .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 8px 22px rgba(18, 35, 60, .04); }
+    .panel { min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 8px 22px rgba(18, 35, 60, .04); }
     .metric { padding: 16px; }
     .metric .label { color: var(--muted); font-size: 12px; }
     .metric .value { font-size: 25px; font-weight: 700; margin-top: 2px; }
@@ -39,16 +39,17 @@
     form { display: flex; flex-wrap: wrap; gap: 8px; }
     input, select, button { font: inherit; border: 1px solid var(--line); border-radius: 9px; padding: 8px 11px; background: white; color: var(--ink); }
     input { min-width: 200px; }
+    input.stock-code { min-width: 140px; }
     button { background: var(--brand); border-color: var(--brand); color: white; cursor: pointer; }
     button.ghost { background: white; color: var(--brand); }
     button:disabled { opacity: .5; cursor: default; }
     .hint { color: var(--muted); font-size: 12px; margin-top: 8px; }
     .news { border-top: 1px solid var(--line); padding: 13px 0; }
     .news:first-child { border-top: 0; }
-    .news h3 { margin: 0 0 3px; font-size: 14px; }
+    .news h3 { margin: 0 0 3px; font-size: 14px; overflow-wrap: anywhere; }
     .news h3 a { color: var(--ink); text-decoration: none; }
     .news h3 a:hover { color: var(--brand); }
-    .news .zh { color: #3f4d65; margin: 0 0 6px; font-size: 13px; }
+    .news .zh { color: #3f4d65; margin: 0 0 6px; font-size: 13px; overflow-wrap: anywhere; }
     .tags { display: flex; flex-wrap: wrap; gap: 6px; }
     .tag { background: #eef4f8; color: #3c5366; border-radius: 6px; padding: 1px 6px; font-size: 11px; }
     .sentiment-POSITIVE { color: var(--positive); }
@@ -62,7 +63,40 @@
     .error { color: var(--negative); }
     .empty { color: var(--muted); padding: 12px 0; }
     .split { display: grid; grid-template-columns: 1.1fr .9fr; gap: 14px; }
-    @media (max-width: 980px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .split { grid-template-columns: 1fr; } }
+    @media (max-width: 980px) {
+      header { padding: 24px 24px 30px; }
+      .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .split { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 640px) {
+      header { padding: 20px 16px 28px; }
+      header h1 { font-size: 20px; line-height: 1.35; }
+      header p { font-size: 13px; }
+      main { margin: -14px auto 28px; padding: 0 12px; }
+      .grid { gap: 8px; }
+      .metric { padding: 12px; }
+      .metric .value { font-size: 21px; }
+      .section { padding: 14px; margin-top: 10px; }
+      .section h2 { margin-bottom: 10px; font-size: 15px; }
+      .split { gap: 10px; }
+      .bar-row { grid-template-columns: 64px minmax(0, 1fr) 60px; gap: 8px; margin: 8px 0; font-size: 12px; }
+      form { flex-direction: column; align-items: stretch; }
+      form input, form select, form button { width: 100%; min-width: 0; min-height: 44px; font-size: 16px; }
+      #more { width: 100%; min-height: 44px; font-size: 16px; }
+      .news h3 { font-size: 15px; line-height: 1.45; }
+
+      /* 手机端不再横向滚动，表格变成卡片式明细 */
+      #violations table, #violations thead, #violations tbody, #violations tr, #violations td { display: block; width: 100%; }
+      #violations thead { display: none; }
+      #violations tr { border-bottom: 1px solid var(--line); padding: 10px 0; }
+      #violations tr:last-child { border-bottom: 0; }
+      #violations td { border: 0; padding: 3px 0; overflow-wrap: anywhere; }
+      #violations td::before { content: attr(data-label); display: inline-block; min-width: 52px; margin-right: 8px; color: var(--muted); font-size: 11px; font-weight: 600; }
+    }
+    @media (max-width: 360px) {
+      header h1 { font-size: 18px; }
+      .grid { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
@@ -91,7 +125,7 @@
     <h2>资讯检索</h2>
     <form id="search-form">
       <input id="q" placeholder="全文关键词，例如 FDA / revenue / AI">
-      <input id="stockCode" placeholder="股票代码，例如 HIVE" style="min-width:140px">
+      <input id="stockCode" class="stock-code" placeholder="股票代码，例如 HIVE">
       <select id="sentiment">
         <option value="">全部情绪</option>
         <option value="POSITIVE">POSITIVE</option>
@@ -170,10 +204,10 @@ async function loadViolations() {
     }
     $('violations').innerHTML = `<table><thead><tr><th>文章</th><th>规则</th><th>级别</th><th>说明</th></tr></thead><tbody>` +
       rows.map((r) => `<tr>
-        <td class="meta">${esc(r.articleId)}</td>
-        <td>${esc(r.ruleCode)}</td>
-        <td class="error">${esc(r.severity)}</td>
-        <td>${esc(r.message)}</td>
+        <td class="meta" data-label="文章">${esc(r.articleId)}</td>
+        <td data-label="规则">${esc(r.ruleCode)}</td>
+        <td class="error" data-label="级别">${esc(r.severity)}</td>
+        <td data-label="说明">${esc(r.message)}</td>
       </tr>`).join('') + '</tbody></table>';
   } catch (error) {
     $('violations').innerHTML = `<div class="error">${esc(error.message)}</div>`;
