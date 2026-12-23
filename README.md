@@ -260,7 +260,7 @@ GET /api/news/search?q=AI&stockCode=HIVE&sentiment=POSITIVE&pageSize=20
 
 ### 7.1 站内问答 Agent
 
-- 入口：看板“股票问答”，API：`POST /api/agent/chat`、`GET /api/agent/usage`。
+- 入口：看板顶部导航「股票问答」→ `/chat.html`（独立聊天窗口）；API：`POST /api/agent/chat`、`GET /api/agent/usage`。
 - 先用现有 Elasticsearch 检索出最多 3 条相关资讯作为上下文；无命中时提取问题中的股票代码再检索。模型可以回答站内股票资讯，也可以回答 agent/MCP/LLM 等通用问题，但站内事实必须引用检索结果。
 - 模型配置独立于 tagger，避免只配置问答时开启全量文章打标：`AGENT_LLM_BASE_URL`、`AGENT_LLM_API_KEY`、`AGENT_LLM_MODEL`。默认 `https://api.deepseek.com` / `deepseek-chat`。
 - 未配置 Key 时降级为站内检索结果，不调用任何 token。
@@ -361,6 +361,7 @@ Compose 已对容器设置 `mem_limit`、JVM 堆上限（Web/Kafka）和 `ES_JAV
 ```text
 stocks-web/                    Spring Boot 服务（采集、Kafka、MySQL、质量、ES、对账）
   src/main/resources/static/dashboard.html  只读演示看板
+  src/main/resources/static/chat.html       独立股票问答聊天窗口
   src/main/resources/quality-rules.yml
   src/main/resources/elasticsearch/stock-news-index.json
 stocks-web/src/test/           JUnit 5 单测
