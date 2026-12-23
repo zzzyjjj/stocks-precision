@@ -1,3 +1,8 @@
+server:
+  servlet:
+    session:
+      timeout: 12h
+
 spring:
   application:
     name: stocks-dev
@@ -88,6 +93,10 @@ news:
     lookback-hours: 24
     sample-size: 500
     grace-minutes: 5
+  agent:
+    base-url: ${AGENT_LLM_BASE_URL:https://api.deepseek.com}
+    api-key: ${AGENT_LLM_API_KEY:}
+    model: ${AGENT_LLM_MODEL:deepseek-chat}
 
 #baidu:
 #  translate:

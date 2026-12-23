@@ -4,7 +4,7 @@
 
 GitHub：<https://github.com/zzzyjjj/stocks-precision>
 
-在原有 **StockTitan RSS → 百度翻译 → MySQL → 钉钉** 股票资讯系统上，保留采集与通知能力，升级为面向“资讯/舆情数据精准性平台”方向的工程：**Kafka 异步链路、MySQL 事实源、Elasticsearch 检索、配置化质量规则、MySQL↔ES 对账、Python LLM 打标与评估**。
+在原有 **StockTitan RSS → 百度翻译 → MySQL → 钉钉** 股票资讯系统上，保留采集与通知能力，升级为面向“资讯/舆情数据精准性平台”方向的工程：**Kafka 异步链路、MySQL 事实源、Elasticsearch 检索、配置化质量规则、MySQL↔ES 对账、Python LLM 打标与评估、站内股票问答 Agent**。
 
 > 这是个人项目，与蜜度无隶属关系；升级方向参考了蜜度“数据精准性平台”岗位对数据同步、打标、检索、质量监控的要求。
 
@@ -258,6 +258,15 @@ GET /api/news/search?q=AI&stockCode=HIVE&sentiment=POSITIVE&pageSize=20
 
 > 不要在没有真实标注和报告时把示例输出或 fallback 结果写进简历。
 
+### 7.1 站内问答 Agent
+
+- 入口：看板“股票问答”，API：`POST /api/agent/chat`、`GET /api/agent/usage`。
+- 先用现有 Elasticsearch 检索出最多 3 条相关资讯作为上下文；无命中时提取问题中的股票代码再检索。模型可以回答站内股票资讯，也可以回答 agent/MCP/LLM 等通用问题，但站内事实必须引用检索结果。
+- 模型配置独立于 tagger，避免只配置问答时开启全量文章打标：`AGENT_LLM_BASE_URL`、`AGENT_LLM_API_KEY`、`AGENT_LLM_MODEL`。默认 `https://api.deepseek.com` / `deepseek-chat`。
+- 未配置 Key 时降级为站内检索结果，不调用任何 token。
+- 额度按浏览器 `HttpSession` 在服务端计数，每个会话 3 次；第 4 次不调用模型，直接返回指定提示。清 cookie/换浏览器会重置，这不是强反滥用配额。
+- 旧的 `sotcks-mcp` 模块保留为外部 Agent 工具接入示例；站内问答直接调用内部服务。
+
 ## 8. MySQL ↔ ES 对账
 
 `news.reconcile.enabled=true` 时每 10 分钟运行一次（可手工 `POST /api/admin/reconcile/run`）：
@@ -283,7 +292,7 @@ curl "http://127.0.0.1:6060/actuator/prometheus" | findstr news_kafka
 k6 run -e BASE_URL=http://127.0.0.1:6060 -e QUERY=FDA perf/k6-search.js
 ```
 
-测试覆盖（当前 28 个 Java 单测 + 6 个 Python 单测）：URL 归一化/追踪参数、SimHash 稳定性与近似距离、规则引擎五维规则与告警/阻断语义、游标编解码、Kafka 消费服务的幂等补发/隔离/告警不阻断、RSS gzip 解析与多源规格解析、ES 别名 add/remove 多 action 回归、采集同步接口 gtoken 鉴权、Python Schema 与降级。
+测试覆盖（当前 32 个 Java 单测 + 6 个 Python 单测）：URL 归一化/追踪参数、SimHash 稳定性与近似距离、规则引擎五维规则与告警/阻断语义、游标编解码、Kafka 消费服务的幂等补发/隔离/告警不阻断、RSS gzip 解析与多源规格解析、ES 别名 add/remove 多 action 回归、问答会话 3 次额度与第 4 次提示、OpenAI-compatible 客户端请求、采集同步接口 gtoken 鉴权、Python Schema 与降级。
 
 ### 本机联调实测（2026-12-22）
 
@@ -319,7 +328,7 @@ k6 run -e BASE_URL=http://127.0.0.1:6060 -e QUERY=FDA perf/k6-search.js
 
 | Job | 做什么 | 何时 |
 |---|---|---|
-| `java` | 28 个 JUnit 5 单测、Maven 打包 | PR / push / 手工 |
+| `java` | 32 个 JUnit 5 单测、Maven 打包 | PR / push / 手工 |
 | `python` | pytest、合成样例上的规则基线评估 | PR / push / 手工 |
 | `compose-config` | `docker compose config --quiet` 校验全栈 Compose | PR / push / 手工 |
 | `images` | 构建 web、tagger、ES+IK 三个 Docker 镜像；push 时推 GHCR | PR 只构建；push 时发布 |
@@ -355,7 +364,7 @@ stocks-web/                    Spring Boot 服务（采集、Kafka、MySQL、质
   src/main/resources/quality-rules.yml
   src/main/resources/elasticsearch/stock-news-index.json
 stocks-web/src/test/           JUnit 5 单测
-sotcks-mcp/                    原有 MCP 数据查询模块
+sotcks-mcp/                    原有 MCP 数据查询模块（旧 MySQL，独立示例）
 ai/tagging/                    Python LLM 打标消费者
 ai/eval/                       JSONL 标注评估脚本
 infra/mysql/                   初始化 schema + 存量迁移

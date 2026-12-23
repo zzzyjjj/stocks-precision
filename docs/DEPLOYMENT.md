@@ -93,7 +93,8 @@ git clone git@github.com:zzzyjjj/stocks-precision.git /opt/stocks-precision
 - `NEWS_SOURCE`：来源名，必须与质量规则 `SOURCE_WHITELIST` 匹配；仓库内置 `stocktitan`、`yahoo`
 - `NEWS_RSS_URL`：默认 StockTitan；无法访问时可配置多个可访问源，格式为 `SYMBOL|URL;SYMBOL2|URL2`，`SYMBOL` 会作为该源文章的 `stockCode`
 - `NEWS_COLLECT_CRON`：采集 cron，默认 `*/59 * * * * ?`
-- `LLM_BASE_URL`/`LLM_API_KEY`/`LLM_MODEL`：不填会走 `rule-fallback-v1`
+- `LLM_BASE_URL`/`LLM_API_KEY`/`LLM_MODEL`：tagger 打标用；不填会走 `rule-fallback-v1`
+- `AGENT_LLM_BASE_URL`/`AGENT_LLM_API_KEY`/`AGENT_LLM_MODEL`：站内问答 Agent 独立使用，默认 DeepSeek；Key 留空时只返回站内检索降级结果，不影响 tagger
 - `NEWS_NOTIFY_ENABLED`：公网演示建议先设 `false`，确认钉钉凭据已轮换后再打开
 - `NEWS_ADMIN_TOKEN`：生产必须设置，保护 `/api/admin/**`
 - `COLLECT_SYNC_GTOKEN`：`/rgbj-server/collect/sync/**` 鉴权；不设置则接口关闭

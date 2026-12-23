@@ -14,6 +14,7 @@ public class NewsProperties {
     private Search search = new Search();
     private Quality quality = new Quality();
     private Reconcile reconcile = new Reconcile();
+    private Agent agent = new Agent();
 
     @Data
     public static class Pipeline {
@@ -80,5 +81,13 @@ public class NewsProperties {
         private int lookbackHours = 24;
         private int sampleSize = 500;
         private int graceMinutes = 5;
+    }
+
+    @Data
+    public static class Agent {
+        // 站内问答独立于 tagger 的 LLM_* 配置，避免只配置问答时误开启全量文章 LLM 打标。
+        private String baseUrl = "https://api.deepseek.com";
+        private String apiKey = "";
+        private String model = "deepseek-chat";
     }
 }
