@@ -4,7 +4,7 @@
 
 GitHub：<https://github.com/zzzyjjj/stocks-precision>
 
-在原有 **StockTitan RSS → 百度翻译 → MySQL → 钉钉** 股票资讯系统上，保留采集与通知能力，升级为面向“资讯/舆情数据精准性平台”方向的工程：**Kafka 异步链路、MySQL 事实源、Elasticsearch 检索、配置化质量规则、MySQL↔ES 对账、Python LLM 打标与评估、站内股票问答 Agent**。
+在原有 **StockTitan RSS → 百度翻译 → MySQL → 钉钉** 股票资讯系统上，保留采集与通知能力，升级为面向“资讯/舆情数据精准性平台”方向的工程：**Kafka 异步链路、MySQL 事实源、Elasticsearch 检索、配置化质量规则、MySQL↔ES 对账、Python LLM 打标与评估、站内股票问答 Agent、单账号全站登录**。
 
 > 这是个人项目，与蜜度无隶属关系；升级方向参考了蜜度“数据精准性平台”岗位对数据同步、打标、检索、质量监控的要求。
 
@@ -67,7 +67,7 @@ flowchart LR
 
 ```powershell
 Copy-Item .env.example .env
-# 按需填写 .env：百度翻译、钉钉、LLM 均可留空；LLM 留空会自动走规则降级
+# 先填写 SITE_AUTH_PASSWORD（否则站点锁定）；百度翻译、钉钉、LLM 可留空；LLM 留空会自动走规则降级
 docker compose up -d --build
 docker compose ps
 ```
@@ -81,7 +81,7 @@ Compose 会启动：
 - `news-tagger`（Python 消费者）
 - `stocks-web`（Java API + 采集调度 + 质量/检索/对账，<http://localhost:6060>）
 
-首次构建 Java 镜像会下载 Maven 依赖，耗时数分钟。等 `docker compose ps` 中 `stocks-web` 健康后打开 <http://localhost:6060/dashboard.html>。
+首次构建 Java 镜像会下载 Maven 依赖，耗时数分钟。等 `docker compose ps` 中 `stocks-web` 健康后打开 <http://localhost:6060>，首次会跳转到登录页，用 `.env` 中的 `SITE_AUTH_USERNAME` / `SITE_AUTH_PASSWORD` 登录。
 
 ### 3.3 升级已有 MySQL 库
 
@@ -122,7 +122,7 @@ mvn -f stocks-web/pom.xml -DskipTests package
 java -jar stocks-web/target/stocks-web-0.0.1-SNAPSHOT.jar
 ```
 
-服务默认端口 `6060`，演示看板在 <http://127.0.0.1:6060/dashboard.html>。启动后：
+服务默认端口 `6060`。先在 `.env` 设置 `SITE_AUTH_PASSWORD`，然后访问 <http://127.0.0.1:6060/login.html>，登录后进入看板和问答页。启动后：
 
 - 采集调度默认每 59 秒拉一次 RSS，发送 `news.raw`。
 - `NEWS_RSS_URL` 默认 `https://www.stocktitan.net/rss`；多个源用 `;` 分隔，每个源可写成 `SYMBOL|URL` 为它指定 `stockCode`（例如 `AAPL|https://feeds.finance.yahoo.com/rss/2.0/headline?s=AAPL&region=US&lang=en-US`），同时把 `NEWS_SOURCE` 设为对应来源并加入质量规则 `SOURCE_WHITELIST`。
@@ -143,11 +143,14 @@ Pop-Location
 
 ### 3.5  Smoke check
 
+健康检查不需要登录；页面和业务 API 需要先登录（把 `<SITE_AUTH_PASSWORD>` 换成 `.env` 里的值）：
+
 ```powershell
-curl "http://127.0.0.1:6060/actuator/health"
-curl "http://127.0.0.1:6060/api/news/search?q=AI&pageSize=5"
-curl "http://127.0.0.1:6060/api/quality/report"
-curl "http://127.0.0.1:6060/api/quality/reconcile/latest"
+curl.exe "http://127.0.0.1:6060/actuator/health"
+curl.exe -s -c cookies.txt -H "Content-Type: application/json" -d '{"username":"admin","password":"<SITE_AUTH_PASSWORD>"}' "http://127.0.0.1:6060/api/auth/login"
+curl.exe -s -b cookies.txt "http://127.0.0.1:6060/api/news/search?q=AI&pageSize=5"
+curl.exe -s -b cookies.txt "http://127.0.0.1:6060/api/quality/report"
+curl.exe -s -b cookies.txt "http://127.0.0.1:6060/api/quality/reconcile/latest"
 ```
 
 ## 4. Kafka 设计
@@ -267,6 +270,14 @@ GET /api/news/search?q=AI&stockCode=HIVE&sentiment=POSITIVE&pageSize=20
 - 额度按浏览器 `HttpSession` 在服务端计数，每个会话 3 次；第 4 次不调用模型，直接返回指定提示。清 cookie/换浏览器会重置，这不是强反滥用配额。
 - 旧的 `sotcks-mcp` 模块保留为外部 Agent 工具接入示例；站内问答直接调用内部服务。
 
+### 7.2 登录与访问控制
+
+- 单账号全站登录：`/login.html` 是唯一公开页面；除 `/api/auth/login`、`/api/auth/me`、`/api/auth/logout`、`/actuator/health` 外，页面和业务 API 均需登录。未登录访问页面会跳转登录页，API 返回 401。
+- 账号来自 `SITE_AUTH_USERNAME` / `SITE_AUTH_PASSWORD`；密码为空时站点保持锁定。密码只放服务器 `.env`，不进入仓库、前端或日志。
+- 登录态使用服务端 `HttpSession`，Cookie 设置 `HttpOnly`、`SameSite=Lax`，12 小时无活动过期；导航栏有退出登录。
+- 登录成功仍沿用原有 3 次问答会话额度；退出或清 Cookie 会重开 session，额度重置。当前不是多用户权限系统，也没有登录限流。
+- 线上目前是 HTTP，登录密码没有 TLS 保护；正式公开部署必须加 HTTPS。
+
 ## 8. MySQL ↔ ES 对账
 
 `news.reconcile.enabled=true` 时每 10 分钟运行一次（可手工 `POST /api/admin/reconcile/run`）：
@@ -292,7 +303,7 @@ curl "http://127.0.0.1:6060/actuator/prometheus" | findstr news_kafka
 k6 run -e BASE_URL=http://127.0.0.1:6060 -e QUERY=FDA perf/k6-search.js
 ```
 
-测试覆盖（当前 32 个 Java 单测 + 6 个 Python 单测）：URL 归一化/追踪参数、SimHash 稳定性与近似距离、规则引擎五维规则与告警/阻断语义、游标编解码、Kafka 消费服务的幂等补发/隔离/告警不阻断、RSS gzip 解析与多源规格解析、ES 别名 add/remove 多 action 回归、问答会话 3 次额度与第 4 次提示、OpenAI-compatible 客户端请求、采集同步接口 gtoken 鉴权、Python Schema 与降级。
+测试覆盖（当前 41 个 Java 单测 + 6 个 Python 单测）：URL 归一化/追踪参数、SimHash 稳定性与近似距离、规则引擎五维规则与告警/阻断语义、游标编解码、Kafka 消费服务的幂等补发/隔离/告警不阻断、RSS gzip 解析与多源规格解析、ES 别名 add/remove 多 action 回归、问答会话 3 次额度与第 4 次提示、OpenAI-compatible 客户端请求、登录校验/全站过滤器/会话失效、采集同步接口 gtoken 鉴权、Python Schema 与降级。
 
 ### 本机联调实测（2026-12-22）
 
@@ -328,7 +339,7 @@ k6 run -e BASE_URL=http://127.0.0.1:6060 -e QUERY=FDA perf/k6-search.js
 
 | Job | 做什么 | 何时 |
 |---|---|---|
-| `java` | 32 个 JUnit 5 单测、Maven 打包 | PR / push / 手工 |
+| `java` | 41 个 JUnit 5 单测、Maven 打包 | PR / push / 手工 |
 | `python` | pytest、合成样例上的规则基线评估 | PR / push / 手工 |
 | `compose-config` | `docker compose config --quiet` 校验全栈 Compose | PR / push / 手工 |
 | `images` | 构建 web、tagger、ES+IK 三个 Docker 镜像；push 时推 GHCR | PR 只构建；push 时发布 |
@@ -354,7 +365,7 @@ Compose 已对容器设置 `mem_limit`、JVM 堆上限（Web/Kafka）和 `ES_JAV
 - 历史 3925 行未自动重算 SimHash/翻译/标签；`quality/reaudit` 会如实暴露缺失，不会伪造完整率。需要时可写一次性回填任务。
 - LLM 评估样本需要人工标注；当前示例只是合成样例，不能当作准绳。
 - Python tagger 的 Redis 缓存是旁路；Redis 不可用不影响链路，只会增加重复调用费用。
-- 认证：`/api/news/**`、`/api/quality/**` 为只读演示接口；管理接口可通过 `NEWS_ADMIN_TOKEN` 开启 `X-Admin-Token` 校验。`/rgbj-server/collect/sync/**` 的 `gtoken` 不再提供默认值，未配置 `COLLECT_SYNC_GTOKEN` 时默认关闭。生产部署仍需网关鉴权/只读账号/网络隔离。
+- 认证：全站页面和业务 API 现由单账号 Session 登录保护，登录页、认证接口和 `/actuator/health` 除外；`NEWS_ADMIN_TOKEN` 和 `COLLECT_SYNC_GTOKEN` 仍在登录后继续生效，不能绕过站点登录。当前只有共享账号，没有用户注册、角色和多用户数据隔离；线上是 HTTP，登录密码需等后续 HTTPS 才能防止链路窃听。
 
 ## 12. 目录
 
@@ -362,6 +373,8 @@ Compose 已对容器设置 `mem_limit`、JVM 堆上限（Web/Kafka）和 `ES_JAV
 stocks-web/                    Spring Boot 服务（采集、Kafka、MySQL、质量、ES、对账）
   src/main/resources/static/dashboard.html  只读演示看板
   src/main/resources/static/chat.html       独立股票问答聊天窗口
+  src/main/resources/static/login.html      单账号登录页
+  src/main/java/com/yajing/auth/            登录过滤器、Session 登录与认证接口
   src/main/resources/quality-rules.yml
   src/main/resources/elasticsearch/stock-news-index.json
 stocks-web/src/test/           JUnit 5 单测

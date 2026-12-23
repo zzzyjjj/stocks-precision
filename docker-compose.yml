@@ -169,6 +169,8 @@ services:
       AGENT_LLM_BASE_URL: ${AGENT_LLM_BASE_URL:-https://api.deepseek.com}
       AGENT_LLM_API_KEY: ${AGENT_LLM_API_KEY:-}
       AGENT_LLM_MODEL: ${AGENT_LLM_MODEL:-deepseek-chat}
+      SITE_AUTH_USERNAME: ${SITE_AUTH_USERNAME:-admin}
+      SITE_AUTH_PASSWORD: ${SITE_AUTH_PASSWORD:-}
     ports:
       # 默认只允许本机访问；公网部署请用 Nginx/Caddy 反代，或显式把 WEB_BIND 设为 0.0.0.0 并配置防火墙
       - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-6060}:6060"

@@ -33,6 +33,8 @@
     .site-nav a { color: rgba(255, 255, 255, .82); text-decoration: none; padding: 5px 10px; border-radius: 8px; font-size: 13px; }
     .site-nav a:hover { background: rgba(255, 255, 255, .12); color: white; }
     .site-nav a.active { background: rgba(255, 255, 255, .18); color: white; }
+    .site-nav .nav-logout { margin-left: auto; padding: 5px 10px; border: 0; border-radius: 8px; background: transparent; color: rgba(255, 255, 255, .82); cursor: pointer; font: inherit; font-size: 13px; }
+    .site-nav .nav-logout:hover { background: rgba(255, 255, 255, .12); color: white; }
     header h1 { margin: 0 0 4px; font-size: 22px; letter-spacing: .3px; }
     header p { margin: 0; opacity: .82; font-size: 13px; }
     .chat-main { flex: 1; min-height: 0; display: flex; width: min(980px, 100%); margin: 18px auto 24px; padding: 0 20px; }
@@ -64,6 +66,7 @@
       header p { font-size: 12px; }
       .site-nav { margin-bottom: 10px; }
       .site-nav a { padding: 4px 8px; font-size: 12px; }
+      .site-nav .nav-logout { padding: 4px 8px; font-size: 12px; }
       .chat-main { margin: 10px auto 12px; padding: 0 10px; }
       .chat-card { border-radius: 12px; }
       .chat-head { padding: 12px 14px; flex-wrap: wrap; gap: 6px; }
@@ -82,6 +85,7 @@
   <nav class="site-nav" aria-label="主导航">
     <a href="/dashboard.html">数据看板</a>
     <a class="active" aria-current="page" href="/chat.html">股票问答</a>
+    <button type="button" class="nav-logout" id="logout-btn">退出登录</button>
   </nav>
   <h1>股票问答</h1>
   <p>基于站内股票资讯与通用知识回答 · 每次浏览器会话最多 3 次提问</p>
@@ -121,6 +125,9 @@ function when(value) {
 async function json(url, options) {
   const response = await fetch(url, options);
   const body = await response.json().catch(() => ({}));
+  if (response.status === 401) {
+    location.href = '/login.html?next=' + encodeURIComponent(location.pathname + location.search);
+  }
   if (!response.ok) throw new Error(body.msg || `请求失败 (${response.status})`);
   return body;
 }
@@ -229,6 +236,13 @@ $('agent-question').addEventListener('keydown', (event) => {
     if (!$('agent-send').disabled) {
       $('agent-form').requestSubmit();
     }
+  }
+});
+$('logout-btn').addEventListener('click', async () => {
+  try {
+    await fetch('/api/auth/logout', { method: 'POST' });
+  } finally {
+    location.href = '/login.html';
   }
 });
 

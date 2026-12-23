@@ -180,4 +180,11 @@
 - 每问最多检索 3 条资讯作为上下文，限制问题长度，`max_tokens=700`，降低无关上下文和输出成本。
 - 每个浏览器会话在服务端 `HttpSession` 计数 3 次；第 4 次在调用模型前直接返回固定提示，不消耗 token。
 - 没有配置 `AGENT_LLM_API_KEY` 时走检索降级，不调用模型；Key 不进入前端或日志。
-- 这是按浏览器会话的软额度，清 cookie 可重置；如果要防刷，需要用户鉴权、IP/全局配额和网关限流。
+- 这是按浏览器会话的软额度，清 cookie 可重置；已有全站登录后额度仍按 Session 计数，退出重登也会重置。如果要防刷，需要按账号/用户/IP 配额和网关限流。
+
+## 25. 全站登录怎么实现的？安全边界是什么？
+
+- 单账号 Session 登录：`AuthFilter` 统一拦截页面和业务 API，只放行登录页、登录/退出/登录状态接口和 `/actuator/health`；未登录页面 302 到登录页并带 `next`，API 返回 401。
+- `AuthController` 提供登录、退出、`me`；登录成功后把用户名写入 `HttpSession`，并调用 `changeSessionId()` 缓解 Session Fixation；Cookie 设置 `HttpOnly`、`SameSite=Lax`，12 小时无活动过期。
+- 用户名/密码来自 `SITE_AUTH_USERNAME` / `SITE_AUTH_PASSWORD`，密码不写进代码、前端或日志；密码为空时站点保持锁定而不是放开访问。
+- 边界：当前是单共享账号，没有角色/多用户隔离，也没有登录限流；线上是 HTTP，密码仍可能被链路窃听，正式部署必须用 HTTPS，进一步可换 BCrypt 持久化、SSO 和网关限流。

@@ -67,6 +67,8 @@
     .site-nav a { color: rgba(255, 255, 255, .82); text-decoration: none; padding: 5px 10px; border-radius: 8px; font-size: 13px; }
     .site-nav a:hover { background: rgba(255, 255, 255, .12); color: white; }
     .site-nav a.active { background: rgba(255, 255, 255, .18); color: white; }
+    .site-nav .nav-logout { margin-left: auto; padding: 5px 10px; border: 0; border-radius: 8px; background: transparent; color: rgba(255, 255, 255, .82); cursor: pointer; font-size: 13px; }
+    .site-nav .nav-logout:hover { background: rgba(255, 255, 255, .12); color: white; }
     @media (max-width: 980px) {
       header { padding: 24px 24px 30px; }
       .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -89,6 +91,7 @@
       #more { width: 100%; min-height: 44px; font-size: 16px; }
       .site-nav { margin-bottom: 10px; }
       .site-nav a { padding: 4px 8px; font-size: 12px; }
+      .site-nav .nav-logout { padding: 4px 8px; font-size: 12px; }
       .news h3 { font-size: 15px; line-height: 1.45; }
 
       /* 手机端不再横向滚动，表格变成卡片式明细 */
@@ -110,6 +113,7 @@
   <nav class="site-nav" aria-label="主导航">
     <a class="active" aria-current="page" href="/dashboard.html">数据看板</a>
     <a href="/chat.html">股票问答</a>
+    <button type="button" class="nav-logout" id="logout-btn">退出登录</button>
   </nav>
   <h1>Stocks Precision · 股票资讯数据精准性平台</h1>
   <p>Kafka 同步 / MySQL 事实源 / Elasticsearch 检索 / 五维质量规则 / LLM 打标与对账</p>
@@ -172,6 +176,9 @@ function when(value) {
 async function json(url, options) {
   const response = await fetch(url, options);
   const body = await response.json().catch(() => ({}));
+  if (response.status === 401) {
+    location.href = '/login.html?next=' + encodeURIComponent(location.pathname + location.search);
+  }
   if (!response.ok) throw new Error(body.msg || `请求失败 (${response.status})`);
   return body;
 }
@@ -291,6 +298,13 @@ $('clear').addEventListener('click', () => {
   search(false);
 });
 $('more').addEventListener('click', () => search(true));
+$('logout-btn').addEventListener('click', async () => {
+  try {
+    await fetch('/api/auth/logout', { method: 'POST' });
+  } finally {
+    location.href = '/login.html';
+  }
+});
 
 loadQuality();
 loadViolations();

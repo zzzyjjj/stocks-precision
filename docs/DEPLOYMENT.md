@@ -95,6 +95,7 @@ git clone git@github.com:zzzyjjj/stocks-precision.git /opt/stocks-precision
 - `NEWS_COLLECT_CRON`：采集 cron，默认 `*/59 * * * * ?`
 - `LLM_BASE_URL`/`LLM_API_KEY`/`LLM_MODEL`：tagger 打标用；不填会走 `rule-fallback-v1`
 - `AGENT_LLM_BASE_URL`/`AGENT_LLM_API_KEY`/`AGENT_LLM_MODEL`：站内问答 Agent 独立使用，默认 DeepSeek；Key 留空时只返回站内检索降级结果，不影响 tagger
+- `SITE_AUTH_USERNAME`/`SITE_AUTH_PASSWORD`：全站单账号登录；用户名默认 `admin`，密码**必须**设置为强随机值，否则除健康检查外的页面/API 都无法登录。密码只存服务器 `.env`，登录页为 `/login.html`
 - `NEWS_NOTIFY_ENABLED`：公网演示建议先设 `false`，确认钉钉凭据已轮换后再打开
 - `NEWS_ADMIN_TOKEN`：生产必须设置，保护 `/api/admin/**`
 - `COLLECT_SYNC_GTOKEN`：`/rgbj-server/collect/sync/**` 鉴权；不设置则接口关闭
@@ -103,11 +104,11 @@ git clone git@github.com:zzzyjjj/stocks-precision.git /opt/stocks-precision
 - `PIP_INDEX_URL`：可选；国内服务器可设为 `https://mirrors.tencentyun.com/pypi/simple`，加速 tagger 镜像的 pip 安装
 - 不要提交 `.env`
 
-可直接用 SSH 隧道访问看板，无需暴露 6060：
+可直接用 SSH 隧道访问站点，无需暴露 6060：
 
 ```bash
 ssh -L 6060:127.0.0.1:6060 ubuntu@your-server
-# 浏览器打开 http://127.0.0.1:6060/dashboard.html
+# 浏览器打开 http://127.0.0.1:6060/login.html，使用服务器 .env 中的 SITE_AUTH_* 登录
 ```
 
 或者用 Caddy/Nginx 反向代理 `127.0.0.1:6060`：
